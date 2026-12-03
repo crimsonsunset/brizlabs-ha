@@ -22,6 +22,7 @@ from codec import (  # noqa: E402
     cloud_brightness_to_ha,
     colour_from_hex,
     colour_to_hex,
+    data_centers,
     encrypt_login_password,
     ha_brightness_to_cloud,
 )
@@ -86,6 +87,20 @@ def check_dim_floor_and_colour_v() -> None:
         raise SystemExit(payload)
 
 
+def check_data_centers() -> None:
+    """The live US row parses, and a row with a non-https url or no app id is dropped."""
+    rows = [
+        {"dataCenterCode": "us", "appId": "ushh5zxrtuubi5", "apiUrl": "https://service.brizlabs.com"},
+        {"dataCenterCode": "eu", "appId": "x", "apiUrl": "http://evil.example"},
+        {"dataCenterCode": "cn", "appId": "", "apiUrl": "https://cn.example"},
+    ]
+    expected = [{"code": "us", "app_id": "ushh5zxrtuubi5", "base": "https://service.brizlabs.com/api/"}]
+    if data_centers(rows) != expected:
+        raise SystemExit(f"data_centers {data_centers(rows)}")
+    if data_centers(None) != []:
+        raise SystemExit("data_centers(None) should be empty")
+
+
 def check_banned_path() -> None:
     """The guard raises before a session exists, and only the client names the call."""
     client = BrizlabsClient("user", "password")
@@ -112,6 +127,7 @@ def main() -> None:
     check_colour_and_brightness()
     check_light_command()
     check_dim_floor_and_colour_v()
+    check_data_centers()
     check_banned_path()
     print("ok")
 

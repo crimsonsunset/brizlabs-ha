@@ -139,6 +139,27 @@ def build_light_command(
     return data
 
 
+def data_centers(rows: Any) -> list[dict[str, str]]:
+    """Usable regions from `getDataCenterList`: `{code, app_id, base}`.
+
+    Rows without an app id or an https API url are dropped, since the password
+    would be sent to that host.
+    """
+    centers: list[dict[str, str]] = []
+    if not isinstance(rows, list):
+        return centers
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("dataCenterCode") or "").strip().lower()
+        app_id = str(row.get("appId") or "").strip()
+        api_url = str(row.get("apiUrl") or "").strip().rstrip("/")
+        if not code or not app_id or not api_url.startswith("https://"):
+            continue
+        centers.append({"code": code, "app_id": app_id, "base": f"{api_url}/api/"})
+    return centers
+
+
 def asset_ids(nodes: Any) -> list[str]:
     """Collect home ids from an asset tree. The app field is `childrens`."""
     found: list[str] = []

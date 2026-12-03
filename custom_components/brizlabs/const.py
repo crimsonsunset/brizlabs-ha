@@ -20,10 +20,12 @@ POLL_INTERVAL_SECONDS = 30
 CONF_AREA_CODE = "area_code"
 CONF_APP_ID = "app_id"
 CONF_DATA_CENTER = "data_center_code"
+CONF_API_URL = "api_url"
 
 # Startup call that returns BrizLabs' Firebase admin private key. Never request it.
 BANNED_PATH_PART = "getAppMobilePushConfig"
 
+PATH_DATA_CENTERS = "business-app/v1/common/getDataCenterList"
 PATH_TOKEN = "auth/oauth/token"
 PATH_ASSET_TREE = "business-app/v1/asset/assetTree"
 PATH_DEVICE_LIST = "business-app/v1/device/getHomeDeviceAndGroupList"

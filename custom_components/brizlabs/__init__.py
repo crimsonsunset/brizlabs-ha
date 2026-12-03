@@ -8,16 +8,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 
-from .api import BrizlabsClient
-from .const import (
-    CONF_APP_ID,
-    CONF_AREA_CODE,
-    CONF_DATA_CENTER,
-    DEFAULT_APP_ID,
-    DEFAULT_AREA_CODE,
-    DEFAULT_DATA_CENTER,
-    DOMAIN,
-)
+from .api import BrizlabsClient, region_kwargs
+from .const import DOMAIN
 from .coordinator import BrizlabsCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,9 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     client = BrizlabsClient(
         entry.data[CONF_USERNAME],
         entry.data[CONF_PASSWORD],
-        area_code=entry.data.get(CONF_AREA_CODE, DEFAULT_AREA_CODE),
-        app_id=entry.data.get(CONF_APP_ID, DEFAULT_APP_ID),
-        data_center=entry.data.get(CONF_DATA_CENTER, DEFAULT_DATA_CENTER),
+        **region_kwargs(entry.data),
     )
     coordinator = BrizlabsCoordinator(hass, client)
     try:

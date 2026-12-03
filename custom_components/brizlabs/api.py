@@ -9,16 +9,20 @@ from typing import Any
 from urllib.parse import urlencode
 
 try:
-    from .codec import asset_ids, devices_from_group, encrypt_login_password
+    from .codec import asset_ids, data_centers, devices_from_group, encrypt_login_password
     from .const import (
         BANNED_PATH_PART,
         CHANNEL_IDENTIFIER,
         CLIENT_ID_B64,
+        CONF_API_URL,
         CONF_APP_ID,
+        CONF_AREA_CODE,
+        CONF_DATA_CENTER,
         DEFAULT_APP_ID,
         DEFAULT_AREA_CODE,
         DEFAULT_DATA_CENTER,
         PATH_ASSET_TREE,
+        PATH_DATA_CENTERS,
         PATH_DEVICE_LIST,
         PATH_DP_INFOS,
         PATH_PROPS_ISSUE,
@@ -26,16 +30,20 @@ try:
         PROD_BASE,
     )
 except ImportError:  # self_check.py loads this file without the HA package
-    from codec import asset_ids, devices_from_group, encrypt_login_password
+    from codec import asset_ids, data_centers, devices_from_group, encrypt_login_password
     from const import (
         BANNED_PATH_PART,
         CHANNEL_IDENTIFIER,
         CLIENT_ID_B64,
+        CONF_API_URL,
         CONF_APP_ID,
+        CONF_AREA_CODE,
+        CONF_DATA_CENTER,
         DEFAULT_APP_ID,
         DEFAULT_AREA_CODE,
         DEFAULT_DATA_CENTER,
         PATH_ASSET_TREE,
+        PATH_DATA_CENTERS,
         PATH_DEVICE_LIST,
         PATH_DP_INFOS,
         PATH_PROPS_ISSUE,
@@ -69,6 +77,7 @@ class BrizlabsClient:
         area_code: str = DEFAULT_AREA_CODE,
         app_id: str = DEFAULT_APP_ID,
         data_center: str = DEFAULT_DATA_CENTER,
+        base_url: str = PROD_BASE,
         session: Any = None,
     ) -> None:
         self.username = username
@@ -76,6 +85,7 @@ class BrizlabsClient:
         self.area_code = area_code or DEFAULT_AREA_CODE
         self.app_id = app_id or DEFAULT_APP_ID
         self.data_center = data_center or DEFAULT_DATA_CENTER
+        self.base_url = base_url or PROD_BASE
         self._token: str | None = None
         self._login_lock = asyncio.Lock()
         self._session = session
@@ -139,7 +149,7 @@ class BrizlabsClient:
         """
         self._guard(path)
         session = await self._ensure_session()
-        url = PROD_BASE.rstrip("/") + "/" + path.lstrip("/")
+        url = self.base_url.rstrip("/") + "/" + path.lstrip("/")
         content_type = None
         data = None
         if form is not None:
@@ -205,6 +215,14 @@ class BrizlabsClient:
             self._token = token
             return token
 
+    async def async_data_centers(self) -> list[dict[str, str]]:
+        """Regions the cloud offers, before login. Empty when the call fails."""
+        try:
+            payload = await self._request(PATH_DATA_CENTERS, json_body={}, retry_auth=False)
+            return data_centers(_data(payload))
+        except BrizlabsError:
+            return []
+
     async def async_list_devices(self) -> list[dict[str, Any]]:
         """Log in if needed, then return every device on the account."""
         if not self._token:
@@ -239,6 +257,16 @@ class BrizlabsClient:
             json_body={"deviceId": str(device_id), "data": data},
         )
         _data(payload)
+
+
+def region_kwargs(data: Any) -> dict[str, str]:
+    """Client region args from a config entry's data. Entries made before regions default to US."""
+    return {
+        "area_code": str(data.get(CONF_AREA_CODE) or DEFAULT_AREA_CODE),
+        "app_id": str(data.get(CONF_APP_ID) or DEFAULT_APP_ID),
+        "data_center": str(data.get(CONF_DATA_CENTER) or DEFAULT_DATA_CENTER),
+        "base_url": str(data.get(CONF_API_URL) or PROD_BASE),
+    }
 
 
 def _aiohttp() -> Any:
