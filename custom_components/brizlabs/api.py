@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import uuid
 from typing import Any
 from urllib.parse import urlencode
@@ -52,6 +53,8 @@ except ImportError:  # self_check.py loads this file without the HA package
     )
 
 SUCCESS_CODES = {"200", "0"}
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class BrizlabsError(Exception):
@@ -246,16 +249,16 @@ class BrizlabsClient:
         for row in rows:
             if isinstance(row, dict) and row.get("key") is not None:
                 dps[str(row["key"])] = row.get("value")
+        _LOGGER.debug("getDpInfos %s -> %s", device_id, dps)
         return dps
 
     async def async_props_issue(self, device_id: str, data: dict[str, Any]) -> None:
         """Send one or more DP writes. Raises when the cloud rejects them."""
         if not self._token:
             await self.login()
-        payload = await self._request(
-            PATH_PROPS_ISSUE,
-            json_body={"deviceId": str(device_id), "data": data},
-        )
+        body = {"deviceId": str(device_id), "data": data}
+        payload = await self._request(PATH_PROPS_ISSUE, json_body=body)
+        _LOGGER.debug("propsIssue %s -> %s", body, payload)
         _data(payload)
 
 

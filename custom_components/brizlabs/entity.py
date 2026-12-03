@@ -52,8 +52,9 @@ class BrizlabsEntity(CoordinatorEntity[BrizlabsCoordinator]):
         return dps.get(self._dp_key if key is None else key)
 
     async def async_issue(self, data: dict[str, Any]) -> None:
-        """Write DPs and refresh."""
+        """Write DPs, remember them for state the cloud never echoes, and refresh."""
         await self.coordinator.client.async_props_issue(self._device_id, data)
+        self.coordinator.remember_write(self._device_id, data)
         await self.coordinator.async_request_refresh()
 
     def _bucket(self) -> dict[str, Any]:

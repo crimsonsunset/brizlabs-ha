@@ -10,6 +10,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import BrizlabsClient, BrizlabsError
+from .codec import merge_written
 from .const import DOMAIN, POLL_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,6 +27,16 @@ class BrizlabsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             update_interval=timedelta(seconds=POLL_INTERVAL_SECONDS),
         )
         self.client = client
+        self._cloud_dps: dict[str, dict[str, Any]] = {}
+        # ponytail: in memory only, so brightness/colour read as cloud defaults after an HA restart until the next write. Upgrade: RestoreEntity on the light.
+        self._written: dict[str, dict[str, tuple[Any, Any]]] = {}
+
+    def remember_write(self, device_id: str, data: dict[str, Any]) -> None:
+        """Record DPs HA just wrote, with the cloud value each had at write time."""
+        cloud = self._cloud_dps.get(device_id, {})
+        bucket = self._written.setdefault(device_id, {})
+        for key, value in data.items():
+            bucket[key] = (value, cloud.get(key))
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         """Refresh the device list and each device's DP snapshot."""
@@ -52,5 +63,7 @@ class BrizlabsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     "dp_poll_ok": False,
                 }
                 continue
-            snapshot[device_id] = {"info": device, "dps": dps, "dp_poll_ok": True}
+            self._cloud_dps[device_id] = dps
+            merged = merge_written(dps, self._written.get(device_id, {}))
+            snapshot[device_id] = {"info": device, "dps": merged, "dp_poll_ok": True}
         return snapshot

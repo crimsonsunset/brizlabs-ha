@@ -139,6 +139,22 @@ def build_light_command(
     return data
 
 
+def merge_written(cloud_dps: dict[str, Any], written: dict[str, tuple[Any, Any]]) -> dict[str, Any]:
+    """Overlay values HA wrote onto a cloud DP snapshot.
+
+    The cloud never echoes most writes (brightness, colour stay at defaults), so a
+    written value wins until the cloud value moves off what it was at write time.
+    `written` is `{key: (value, cloud_value_at_write)}` and stale keys are removed in place.
+    """
+    merged = dict(cloud_dps)
+    for key, (value, cloud_at_write) in list(written.items()):
+        if cloud_dps.get(key) != cloud_at_write:
+            del written[key]
+            continue
+        merged[key] = value
+    return merged
+
+
 def data_centers(rows: Any) -> list[dict[str, str]]:
     """Usable regions from `getDataCenterList`: `{code, app_id, base}`.
 

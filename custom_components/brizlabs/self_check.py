@@ -25,6 +25,7 @@ from codec import (  # noqa: E402
     data_centers,
     encrypt_login_password,
     ha_brightness_to_cloud,
+    merge_written,
 )
 from const import BANNED_PATH_PART  # noqa: E402
 
@@ -87,6 +88,17 @@ def check_dim_floor_and_colour_v() -> None:
         raise SystemExit(payload)
 
 
+def check_merge_written() -> None:
+    """A written DP overrides a cloud value that never moved, and drops once the cloud changes."""
+    written = {"bright_value": (10, 0), "switch_led": (False, True)}
+    merged = merge_written({"bright_value": 0, "switch_led": True}, written)
+    if merged != {"bright_value": 10, "switch_led": False}:
+        raise SystemExit(f"merge {merged}")
+    merged = merge_written({"bright_value": 0, "switch_led": False}, written)
+    if merged["bright_value"] != 10 or "switch_led" in written:
+        raise SystemExit(f"merge after echo {merged} {written}")
+
+
 def check_data_centers() -> None:
     """The live US row parses, and a row with a non-https url or no app id is dropped."""
     rows = [
@@ -127,6 +139,7 @@ def main() -> None:
     check_colour_and_brightness()
     check_light_command()
     check_dim_floor_and_colour_v()
+    check_merge_written()
     check_data_centers()
     check_banned_path()
     print("ok")
