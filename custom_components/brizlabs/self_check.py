@@ -19,6 +19,7 @@ sys.path.insert(0, _HERE)
 from api import BrizlabsClient, BrizlabsError  # noqa: E402
 from codec import (  # noqa: E402
     build_light_command,
+    build_scene_command,
     cloud_brightness_to_ha,
     colour_from_hex,
     colour_to_hex,
@@ -26,8 +27,9 @@ from codec import (  # noqa: E402
     encrypt_login_password,
     ha_brightness_to_cloud,
     merge_written,
+    set_scene_colour,
 )
-from const import BANNED_PATH_PART  # noqa: E402
+from const import BANNED_PATH_PART, SCENES  # noqa: E402
 
 
 def check_login_vector() -> None:
@@ -53,24 +55,46 @@ def check_colour_and_brightness() -> None:
 
 
 def check_light_command() -> None:
-    """A color + brightness turn-on writes the four light DPs in one payload."""
+    """A color + brightness turn-on writes three DPs, never power. Each effect carries its mode DP."""
     payload = build_light_command(
         brightness=255,
         hs_color=(120, 50),
         effect=None,
         current_brightness_pct=10,
     )
-    if payload["switch_led"] is not True:
+    if "switch_led" in payload:
         raise SystemExit(payload)
+    scene = build_light_command(effect="scene", current_scene=5)
+    if scene != {"work_mode": "scene", "fixed_scene_1": 5}:
+        raise SystemExit(scene)
     if payload["bright_value"] != 100:
         raise SystemExit(payload)
     if payload["colour_data"] != "007801f403e8":
         raise SystemExit(payload)
     if payload["work_mode"] != "colour":
         raise SystemExit(payload)
-    off_effect = build_light_command(effect="music", current_brightness_pct=40)
-    if off_effect.get("work_mode") != "music" or "colour_data" in off_effect:
-        raise SystemExit(off_effect)
+    scene = build_scene_command(14, "ff0000,0000ff", 10)
+    if scene != {"work_mode": "scene", "fixed_scene_1": 14, "fixed_scene_3": "ff0000,0000ff", "speed": 10}:
+        raise SystemExit(scene)
+    rainbow = build_scene_command(9, "ff0000", 0)
+    if rainbow != {"work_mode": "scene", "fixed_scene_1": 9}:
+        raise SystemExit(rainbow)
+    slots = [
+        set_scene_colour("ff0000,0000ff", 1, "00ff00"),
+        set_scene_colour("ff0000", 3, "00ff00"),
+        set_scene_colour("ff0000,0000ff", 0, None),
+        set_scene_colour(None, 0, "ffffff"),
+    ]
+    if slots != ["ff0000,00ff00", "ff0000,00ff00", "0000ff", "ffffff"]:
+        raise SystemExit(f"scene colour slots {slots}")
+    if len(SCENES) != 20 or SCENES[8] != "Rainbow" or SCENES[13] != "Alternate Flowing":
+        raise SystemExit("scene names out of order")
+    music = build_light_command(effect="music", current_brightness_pct=40)
+    if music != {"work_mode": "music", "device_music": 1}:
+        raise SystemExit(music)
+    colour = build_light_command(effect="colour", current_colour="00f003e803e8", current_brightness_pct=50)
+    if colour != {"work_mode": "colour", "colour_data": "00f003e801f4"}:
+        raise SystemExit(colour)
 
 
 def check_dim_floor_and_colour_v() -> None:

@@ -36,18 +36,54 @@ DP_SWITCH = "switch_led"
 DP_BRIGHTNESS = "bright_value"
 DP_COLOUR = "colour_data"
 DP_WORK_MODE = "work_mode"
+DP_SCENE = "fixed_scene_1"
+DP_SCENE_COLOURS = "fixed_scene_3"
+DP_SPEED = "speed"
 DP_MUSIC = "device_music"
 DP_DIRECTION = "isForward"
 DP_PIXELS = "light_pixel"
 
-WORK_MODES = ("colour", "scene", "customize", "music", "schedule")
+# ponytail: "customize" and "schedule" also exist but need DPs we haven't decoded
+# (paint_colour_data, schedule tables); add them back once a probe switches them.
+WORK_MODES = ("colour", "scene", "music")
 MUSIC_OPTIONS = tuple(str(index) for index in range(8))
+
+# `fixed_scene_1` value N is SCENES[N - 1], the Rino app's Scenes tab in grid order
+# (mapped live Dec 3, 2026). Each scene's colours go in `fixed_scene_3` as comma-separated
+# RRGGBB ("ff0000,0000ff"). Switching scenes in the app resets speed to 50 and rewrites
+# `fixed_scene_3` with that scene's default colours.
+SCENES = (
+    "Dual Flowing",
+    "Filling",
+    "Flash",
+    "Chasing",
+    "UpDown",
+    "Flowing",
+    "White Flash",
+    "Pile Up",
+    "Rainbow",
+    "Twinkle",
+    "Gradient",
+    "Breath",
+    "Alternate Flashing",
+    "Alternate Flowing",
+    "Random Flash",
+    "Sparkle",
+    "Random Flow",
+    "Stripe Flow",
+    "Wave",
+    "Color Chasing",
+)
+# ponytail: only 9, 10, 19 were seen writing no colours; 11-13, 15-18, 20 are untested and
+# assumed to take them. A scene that ignores colours just ignores the write.
+SCENES_WITHOUT_COLOURS = frozenset({9, 10, 19})
+# ponytail: 4 slots is a guess; Alternate Flowing only uses the first 2. Raise it if a scene shows more.
+SCENE_COLOUR_SLOTS = 4
 
 NUMBER_DPS = (
     {"key": "countdown", "name": "Countdown", "min": 0, "max": 86400, "unit": "s"},
     {"key": "speed", "name": "Speed", "min": 0, "max": 100, "unit": None},
     {"key": "sensitivity", "name": "Sensitivity", "min": 0, "max": 100, "unit": None},
     {"key": "lightpixel_number_set", "name": "Pixel count", "min": 1, "max": 400, "unit": None},
-    {"key": "fixed_scene_1", "name": "Scene 1", "min": 1, "max": 255, "unit": None},
     {"key": "fixed_scene_2", "name": "Scene 2", "min": 1, "max": 255, "unit": None},
 )

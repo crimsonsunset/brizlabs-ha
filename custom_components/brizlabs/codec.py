@@ -9,9 +9,29 @@ from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 
 try:
-    from .const import DP_BRIGHTNESS, DP_COLOUR, DP_SWITCH, DP_WORK_MODE, LOGIN_PASSWORD_AES_KEY
+    from .const import (
+        DP_BRIGHTNESS,
+        DP_COLOUR,
+        DP_MUSIC,
+        DP_SCENE,
+        DP_SCENE_COLOURS,
+        DP_SPEED,
+        DP_WORK_MODE,
+        LOGIN_PASSWORD_AES_KEY,
+        SCENES_WITHOUT_COLOURS,
+    )
 except ImportError:  # self_check.py loads this file without the HA package
-    from const import DP_BRIGHTNESS, DP_COLOUR, DP_SWITCH, DP_WORK_MODE, LOGIN_PASSWORD_AES_KEY
+    from const import (
+        DP_BRIGHTNESS,
+        DP_COLOUR,
+        DP_MUSIC,
+        DP_SCENE,
+        DP_SCENE_COLOURS,
+        DP_SPEED,
+        DP_WORK_MODE,
+        LOGIN_PASSWORD_AES_KEY,
+        SCENES_WITHOUT_COLOURS,
+    )
 
 
 def encrypt_login_password(plain_password: str, millis: int | None = None) -> str:
@@ -109,16 +129,33 @@ def build_light_command(
     effect: str | None = None,
     current_brightness_pct: int | None = None,
     current_colour: str | None = None,
+    current_scene: int | None = None,
+    current_music: int | None = None,
+    scene_colours: str | None = None,
+    speed: int | None = None,
     allowed_keys: set[str] | None = None,
 ) -> dict[str, Any]:
-    """DP payload for one light turn-on. Always includes `switch_led`.
+    """DP payload for the attributes of one light turn-on. Never includes `switch_led`.
 
+    The scene effect goes through `build_scene_command` with `scene_colours` and `speed`.
+
+    Power goes in its own write: `switch_led: true` bundled with a mode change
+    switches a lit controller off (tested live Dec 3, 2026).
+    `work_mode` alone is ignored; each mode only switches with its own DP
+    (`colour_data`, `fixed_scene_1`, `device_music`), so an effect carries the current one.
+    Colour falls back to white and music to pattern 1 when nothing is known.
     A color write also sets `work_mode` to colour unless the caller passed an effect.
     A brightness-only write re-packs the current colour so V tracks the new percent.
     """
-    data: dict[str, Any] = {DP_SWITCH: True}
-    if effect is not None:
+    data: dict[str, Any] = {}
+    if effect == "scene":
+        data.update(build_scene_command(current_scene or 1, scene_colours, speed))
+    elif effect is not None:
         data[DP_WORK_MODE] = effect
+        if effect == "music":
+            data[DP_MUSIC] = current_music or 1
+        if effect == "colour" and hs_color is None:
+            hs_color = colour_from_hex(current_colour or "") or (0.0, 0.0)
     if brightness is not None:
         brightness_pct = ha_brightness_to_cloud(brightness)
         data[DP_BRIGHTNESS] = brightness_pct
@@ -136,6 +173,37 @@ def build_light_command(
             data[DP_COLOUR] = colour_to_hex(parsed[0], parsed[1], brightness_pct)
     if allowed_keys is not None:
         return {key: value for key, value in data.items() if key in allowed_keys}
+    return data
+
+
+def set_scene_colour(colours: str | None, slot: int, colour: str | None) -> str:
+    """Return `colours` (comma-separated RRGGBB) with slot `slot` (0-based) set to `colour`, or removed when None.
+
+    A slot past the end appends, so the list stays packed with no gaps.
+    """
+    parts = [part for part in (colours or "").split(",") if part]
+    if colour is None:
+        if slot < len(parts):
+            del parts[slot]
+    elif slot < len(parts):
+        parts[slot] = colour
+    else:
+        parts.append(colour)
+    return ",".join(parts)
+
+
+def build_scene_command(scene: int, colours: str | None, speed: int | None) -> dict[str, Any]:
+    """DP payload that switches to scene `scene` (1-20) with its colours and speed.
+
+    `colours` is comma-separated RRGGBB and is skipped for scenes that take none.
+    Speed rides along because a scene switch resets it to 50 on the controller.
+    A cloud speed of 0 is the never-set default, so it is not sent.
+    """
+    data: dict[str, Any] = {DP_WORK_MODE: "scene", DP_SCENE: scene}
+    if colours and scene not in SCENES_WITHOUT_COLOURS:
+        data[DP_SCENE_COLOURS] = colours
+    if speed:
+        data[DP_SPEED] = speed
     return data
 
 
