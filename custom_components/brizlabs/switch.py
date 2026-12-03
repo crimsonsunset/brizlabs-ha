@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
@@ -10,7 +11,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .codec import dp_bool
-from .const import DOMAIN, DP_DIRECTION
+from .const import DOMAIN, DP_DIRECTION, DP_SWITCH
+
+DIRECTION_REPOWER_DELAY_SECONDS = 3
 from .coordinator import BrizlabsCoordinator
 from .entity import BrizlabsEntity, async_add_per_device
 
@@ -47,8 +50,22 @@ class BrizlabsDirectionSwitch(BrizlabsEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Run the animation forward."""
-        await self.async_issue({DP_DIRECTION: True})
+        await self._set_direction(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Run the animation in reverse."""
-        await self.async_issue({DP_DIRECTION: False})
+        await self._set_direction(False)
+
+    async def _set_direction(self, is_forward: bool) -> None:
+        """Write `isForward`, then power back on if the lights were on.
+
+        The controller switches itself off on any `isForward` write, even with
+        `switch_led: True` in the same body. A separate power-on a few seconds
+        later sticks (tested live Dec 3, 2026).
+        """
+        was_on = dp_bool(self.dp(DP_SWITCH)) is True
+        await self.async_issue({DP_DIRECTION: is_forward})
+        if not was_on:
+            return
+        await asyncio.sleep(DIRECTION_REPOWER_DELAY_SECONDS)
+        await self.async_issue({DP_SWITCH: True})

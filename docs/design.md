@@ -90,6 +90,11 @@ Known device: id `<device id>`, product `E074iNpx792F5s`.
 
 Brightness: `ha = round(cloud * 255 / 100)`, `cloud = round(ha * 100 / 255)`. Colour V tracks brightness (`bright_value * 10`) when we send a color. S is HA saturation (0-100) times 10.
 
+## Live quirks (tested Dec 3, 2026)
+
+- **The cloud never echoes most writes.** After a `propsIssue` that the lights obey, `getDpInfos` still reports `bright_value: 0`, `colour_data: ""`, and stale values for the other DPs. Only `switch_led` (and `work_mode`) track reality. `getDeviceShadow?uuid=` is no better (it holds `switch_led` and two scene keys). The coordinator keeps each written value and shows it until the cloud value moves off what it was at write time (`codec.merge_written`). This memory does not survive an HA restart.
+- **Any `isForward` write turns the lights off**, even with `switch_led: true` in the same body. The direction switch sends a separate `switch_led: true` 3s later when the lights were on.
+
 ## Files
 
 | Path | Purpose |

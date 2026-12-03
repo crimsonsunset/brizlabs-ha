@@ -7,7 +7,9 @@ Home Assistant custom integration for BrizLabs (Rino) cloud lights. Cloud pollin
 
 ## Install
 
-Copy `custom_components/brizlabs` into your HA config, restart, then add **BrizLabs** under Integrations. Needs `pycryptodome` (HA installs it from the manifest).
+Copy `custom_components/brizlabs` into your HA config, restart, then add **BrizLabs** under Integrations. Needs `pycryptodome` (HA installs it from the manifest). HACS users can add this repo as a custom repository (category Integration).
+
+The cloud doesn't report brightness or colour back, so HA shows what it last sent. See [Live quirks](docs/design.md#live-quirks-tested-dec-3-2026).
 
 ## Check
 
