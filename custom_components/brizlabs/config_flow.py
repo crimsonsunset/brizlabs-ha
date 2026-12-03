@@ -11,12 +11,8 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 
 from .api import BrizlabsClient, BrizlabsError
 from .const import (
-    CONF_APP_ID,
     CONF_AREA_CODE,
-    CONF_DATA_CENTER,
-    DEFAULT_APP_ID,
     DEFAULT_AREA_CODE,
-    DEFAULT_DATA_CENTER,
     DOMAIN,
 )
 
@@ -24,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class BrizlabsConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Email and password, plus US app id defaults under advanced."""
+    """Email, password, and phone country code. The US app id and data center are fixed."""
 
     VERSION = 1
 
@@ -39,8 +35,6 @@ class BrizlabsConfigFlow(ConfigFlow, domain=DOMAIN):
                 email,
                 user_input[CONF_PASSWORD],
                 area_code=str(user_input.get(CONF_AREA_CODE) or DEFAULT_AREA_CODE),
-                app_id=str(user_input.get(CONF_APP_ID) or DEFAULT_APP_ID),
-                data_center=str(user_input.get(CONF_DATA_CENTER) or DEFAULT_DATA_CENTER),
             )
             try:
                 devices = await client.async_list_devices()
@@ -60,8 +54,6 @@ class BrizlabsConfigFlow(ConfigFlow, domain=DOMAIN):
                             CONF_USERNAME: email,
                             CONF_PASSWORD: user_input[CONF_PASSWORD],
                             CONF_AREA_CODE: str(user_input.get(CONF_AREA_CODE) or DEFAULT_AREA_CODE),
-                            CONF_APP_ID: str(user_input.get(CONF_APP_ID) or DEFAULT_APP_ID),
-                            CONF_DATA_CENTER: str(user_input.get(CONF_DATA_CENTER) or DEFAULT_DATA_CENTER),
                         },
                     )
             finally:
@@ -82,8 +74,6 @@ class BrizlabsConfigFlow(ConfigFlow, domain=DOMAIN):
                 entry.data[CONF_USERNAME],
                 user_input[CONF_PASSWORD],
                 area_code=str(entry.data.get(CONF_AREA_CODE) or DEFAULT_AREA_CODE),
-                app_id=str(entry.data.get(CONF_APP_ID) or DEFAULT_APP_ID),
-                data_center=str(entry.data.get(CONF_DATA_CENTER) or DEFAULT_DATA_CENTER),
             )
             try:
                 await client.login()
@@ -107,13 +97,11 @@ class BrizlabsConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     def _schema(self) -> vol.Schema:
-        """Required account fields, plus app id when advanced options are open."""
-        fields: dict = {
-            vol.Required(CONF_USERNAME): str,
-            vol.Required(CONF_PASSWORD): str,
-            vol.Required(CONF_AREA_CODE, default=DEFAULT_AREA_CODE): str,
-        }
-        if self.show_advanced_options:
-            fields[vol.Optional(CONF_APP_ID, default=DEFAULT_APP_ID)] = str
-            fields[vol.Optional(CONF_DATA_CENTER, default=DEFAULT_DATA_CENTER)] = str
-        return vol.Schema(fields)
+        """Account fields. App id and data center stay on the US defaults."""
+        return vol.Schema(
+            {
+                vol.Required(CONF_USERNAME): str,
+                vol.Required(CONF_PASSWORD): str,
+                vol.Required(CONF_AREA_CODE, default=DEFAULT_AREA_CODE): str,
+            }
+        )

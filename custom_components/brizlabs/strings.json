@@ -3,13 +3,11 @@
     "step": {
       "user": {
         "title": "BrizLabs",
-        "description": "The BrizLabs account that owns the lights. Advanced options hold the US app id and data center.",
+        "description": "The BrizLabs account that owns the lights.",
         "data": {
           "username": "Email",
           "password": "Password",
-          "area_code": "Area code",
-          "app_id": "App id",
-          "data_center_code": "Data center"
+          "area_code": "Phone country code (1 for US)"
         }
       },
       "reauth_confirm": {
