@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "BrizLabs",
+        "description": "The BrizLabs account that owns the lights. Advanced options hold the US app id and data center.",
+        "data": {
+          "username": "Email",
+          "password": "Password",
+          "area_code": "Area code",
+          "app_id": "App id",
+          "data_center_code": "Data center"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update the BrizLabs password",
+        "description": "The password for {email} was rejected.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach BrizLabs or list devices.",
+      "invalid_auth": "Email or password was rejected.",
+      "no_devices": "Login worked, but the account has no devices.",
+      "unknown": "Something unexpected went wrong."
+    },
+    "abort": {
+      "already_configured": "This account is already set up."
+    }
+  }
+}
