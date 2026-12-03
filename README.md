@@ -12,3 +12,7 @@ Copy `custom_components/brizlabs` into your HA config, restart, then add **BrizL
 ## Check
 
 `python3 custom_components/brizlabs/self_check.py` prints `ok`. Design notes in [docs/design.md](docs/design.md).
+
+## Notes
+
+`const.py` holds the BrizLabs (Rino) Android app's shared client id and password-encryption key. They are the same for every user and ship inside the public APK. No personal credentials live in this repo. Unofficial, not affiliated with BrizLabs.
