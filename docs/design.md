@@ -79,12 +79,14 @@ Known device: id `<device id>`, product `E074iNpx792F5s`.
 
 | Platform | DP | Notes |
 |---|---|---|
-| light | `switch_led`, `bright_value`, `colour_data`, `work_mode` | One `propsIssue` per service call. Effect list: colour, scene, customize, music, schedule. Setting a color also sets `work_mode=colour`. |
+| light | `switch_led`, `bright_value`, `colour_data`, `work_mode` | One `propsIssue` per service call. Effect list: colour, scene, music. Each effect also sends its mode DP (see quirks). Setting a color also sets `work_mode=colour`. |
+| light ×4 | `fixed_scene_3` | "Scene colour 1-4": one colour wheel per slot. Off drops the slot and later slots shift down. Any change switches to scene mode on the current scene. |
+| select | `fixed_scene_1` | The 20 Rino app scene names (`const.SCENES`, value N = `SCENES[N-1]`) |
 | select | `device_music` | Options `0` through `7` |
 | number | `countdown` | 0-86400 seconds |
 | number | `speed`, `sensitivity` | 0-100 |
 | number | `lightpixel_number_set` | 1-400 |
-| number | `fixed_scene_1`, `fixed_scene_2` | 1-255 |
+| number | `fixed_scene_2` | 1-255 |
 | switch | `isForward` | on = true (forward) |
 | sensor | `light_pixel` | read-only, 1-400 |
 
@@ -94,6 +96,9 @@ Brightness: `ha = round(cloud * 255 / 100)`, `cloud = round(ha * 100 / 255)`. Co
 
 - **The cloud never echoes most writes.** After a `propsIssue` that the lights obey, `getDpInfos` still reports `bright_value: 0`, `colour_data: ""`, and stale values for the other DPs. Only `switch_led` (and `work_mode`) track reality. `getDeviceShadow?uuid=` is no better (it holds `switch_led` and two scene keys). The coordinator keeps each written value and shows it until the cloud value moves off what it was at write time (`codec.merge_written`). This memory does not survive an HA restart.
 - **Any `isForward` write turns the lights off**, even with `switch_led: true` in the same body. The direction switch sends a separate `switch_led: true` 3s later when the lights were on.
+- **A bare `work_mode` write is ignored.** The mode only changes when its DP rides along: `colour_data` for colour, `fixed_scene_1` for scene, `device_music` for music.
+- **Scene colours are comma-separated RRGGBB** in `fixed_scene_3` (`ff0000,0000ff`). Concatenated hex with no commas is ignored. Rainbow (9), Twinkle (10) and Wave (19) take no colours. Extra colours are ignored: Alternate Flowing (14) given 4 shows only the first 2. Per-scene slot counts are unmapped.
+- **A scene switch resets speed to 50** on the controller, so every scene write resends the current `speed`.
 
 ## Files
 
@@ -109,9 +114,9 @@ Brightness: `ha = round(cloud * 255 / 100)`, `cloud = round(ha * 100 / 255)`. Co
 | `custom_components/brizlabs/coordinator.py` | 30s poll |
 | `custom_components/brizlabs/__init__.py` | Setup, unload, forward platforms |
 | `custom_components/brizlabs/entity.py` | Device info + dp read |
-| `custom_components/brizlabs/light.py` | Power, brightness, HS, effect |
-| `custom_components/brizlabs/select.py` | Music preset |
-| `custom_components/brizlabs/number.py` | Countdown, speed, sensitivity, pixels, scenes |
+| `custom_components/brizlabs/light.py` | Power, brightness, HS, effect; scene colour slots |
+| `custom_components/brizlabs/select.py` | Scene, music preset |
+| `custom_components/brizlabs/number.py` | Countdown, speed, sensitivity, pixels, scene 2 |
 | `custom_components/brizlabs/switch.py` | Direction |
 | `custom_components/brizlabs/sensor.py` | Reported pixel count |
 
