@@ -12,7 +12,7 @@ This is not a BLE proxy and not MQTT. Cloud only.
 | 2 | One hub config entry per account. Discover devices, do not hardcode ids | Any Rino device on the account shows up. |
 | 3 | Static DP map, applied only when `getDpInfos` returns that key | Same idea as `tuya_ble` mappings. A device without `colour_data` does not get a color light. |
 | 4 | `DataUpdateCoordinator` | Standard HA polling shape. |
-| 5 | Store email, password, area code, `app_id`, `data_center` on the config entry. Keep the access token in memory and log in again on HTTP 401 | The login has no refresh grant. Re-login needs the password. |
+| 5 | Store email, password, area code, `app_id`, `data_center` on the config entry. Keep the access token in memory and log in again on HTTP 401 | A `refresh_token` grant exists (see Auth), but it hands back the same token and only resets the ~30 day expiry. It buys nothing over re-login, and re-login needs the password stored anyway. |
 | 6 | US defaults: `app_id=ushh5zxrtuubi5`, `data_center_code=us`, `area_code=1`. Region comes from `getDataCenterList`, falling back to US | Captured values. |
 | 7 | Light speaks HS. `bright_value` 0-100 maps to HA 0-255. `colour_data` is `HHHHSSSSVVVV` (H 0-360, S/V 0-1000) | `work_mode` is the effect list. |
 | 8 | Every business-app call is POST, including `assetTree` and `getDpInfos` | They share the Retrofit method annotation with `propsIssue`, a proven POST. Bodies are plaintext JSON. The POST interceptor does not AES-wrap. |
@@ -28,7 +28,9 @@ This is not a BLE proxy and not MQTT. Cloud only.
 |---|---|
 | BLE / Rlink / ESP32 proxy | Different stack. |
 | MQTT `rlink/v2/.../issue` and LAN UDP | Not proven. Cloud `propsIssue` is. |
-| `paint_colour_data`, `customize` and `schedule` work modes | Not decoded yet. |
+| `paint_colour_data` (DP 112) | Decoded (see Auth and protocol notes) but unused. `colour_data` already drives the lights, and neither DP echoes in `getDpInfos`. |
+| `customize` and `schedule` work modes | Not decoded yet. |
+| BLE secret (`bluetooth/secret/getByDeviceUuid`) | Only useful for BLE or LAN control, which is out of scope. |
 | Options flow for the poll interval | Fixed at 30s. |
 
 ## API
@@ -46,6 +48,19 @@ Base `https://service.brizlabs.com/api/`. Headers: channel, client id, `app_id`,
 Asset tree nodes use `id` and nested `childrens`. Device list is `deviceList` plus `shareList`. Each device has `id`, `name`, `productId`. DP rows have `key` and `value`. Wrapper is `{code, data, message}`. Treat `code` `200` or `0` as success. HTTP 401 logs in again once and retries. A later `invalid_auth` raises `ConfigEntryAuthFailed` so HA asks for the password again.
 
 Tested product: `E074iNpx792F5s` (SLRGB025 RGB string lights).
+
+## Auth and protocol notes
+
+Verified against a live app login and replay, Dec 3, 2026.
+
+- **Login response** carries `access_token`, `refresh_token`, `expires_in` (about 2.59M seconds, ~30 days), `userId`, `tenantId`.
+- **Refresh** is the same endpoint: form `grant_type=refresh_token`, `refresh_token=<token>`. The reply holds the same two tokens and a fresh `expires_in`, so it extends the session without rotating anything. Not used here (Decision 5).
+- **`package_name` must be `com.smart.rinoiot`**, the white-label original, not the installed `com.brizlabs.iot`.
+- **`devid` and `ua`** appear on the app's login call (`ua` is base64 of `model|device|Android 14|WxH|device`). Control calls do not need real values.
+- **`encrypt_type: AES/ECB/PKCS5Padding`** is a header. Only the login password is encrypted. Bodies are plain JSON.
+- **`paint_colour_data` (DP 112)** is what the app's colour picker sends: 11 bytes, hex `0001000000` + hue u16 (0-360) + sat u16 (0-1000) + value u16 (0-1000). `0001000000` `0000` `03e8` `03e8` is red. `colour_data` (DP 105) is the bare 12 char `HHHHSSSSVVVV` form this integration sends.
+- **`bluetooth/secret/getByDeviceUuid`** returns `{type: "AES", secret}` per device. Send `deviceUuid` as a query or form param. A JSON body returns `530 Missing request parameter!`.
+- **`propsIssue`** returns `{code: 200, data: true}` with no per-command ack.
 
 ## Entities
 

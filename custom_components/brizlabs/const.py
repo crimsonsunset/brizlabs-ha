@@ -43,8 +43,8 @@ DP_MUSIC = "device_music"
 DP_DIRECTION = "isForward"
 DP_PIXELS = "light_pixel"
 
-# ponytail: "customize" and "schedule" also exist but need DPs we haven't decoded
-# (paint_colour_data, schedule tables); add them back once a probe switches them.
+# ponytail: "customize" and "schedule" also exist but we haven't probed which DPs switch
+# them (schedule tables, per-pixel paint). paint_colour_data's layout is known (docs/design.md).
 WORK_MODES = ("colour", "scene", "music")
 MUSIC_OPTIONS = tuple(str(index) for index in range(8))
 
